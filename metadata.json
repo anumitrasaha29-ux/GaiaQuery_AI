@@ -1,0 +1,8 @@
+{
+  "name": "GaiaQuery AI 1.0",
+  "description": "Translate plain English into live ESA Gaia star data queries, interactive HR diagrams, and celestial maps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+    background-color: #04040a;
+    color: #fff4e0;
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #04040a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3b2666;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5b37a0;
+}
+
+@keyframes telescopePhotonFlow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes telescopeIrisSettle {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.telescope-photon-ray {
+  stroke-dasharray: 5 7;
+  animation: telescopePhotonFlow 1.1s linear infinite;
+}
+
+.telescope-iris-enter {
+  animation: telescopeIrisSettle 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spectralBarPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    filter: brightness(0.96);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.18);
+  }
+}
+
+@keyframes spectralChipPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.08);
+    transform: translateZ(0) scale(1);
+  }
+  50% {
+    box-shadow: 0 0 12px 1px var(--spectral-glow, rgba(56, 189, 248, 0.35));
+    transform: translateZ(0) scale(1.025);
+  }
+}
+
+@keyframes photonWaveTravel {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-64px);
+  }
+}
+
+@keyframes photonCrestPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.spectral-continuum-pulse {
+  animation: spectralBarPulse 3.2s ease-in-out infinite;
+}
+
+.spectral-chip-pulse {
+  animation: spectralChipPulse 2.8s ease-in-out infinite;
+}
+
+.photon-wave-travel {
+  animation: photonWaveTravel 1.6s linear infinite;
+}
+
+.photon-crest-pulse {
+  animation: photonCrestPulse 2.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .telescope-photon-ray,
+  .telescope-iris-enter,
+  .spectral-continuum-pulse,
+  .spectral-chip-pulse,
+  .photon-wave-travel,
+  .photon-crest-pulse {
+    animation: none;
+  }
+}
+

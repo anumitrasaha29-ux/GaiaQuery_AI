@@ -1,0 +1,249 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'anumitrasaha29@gmail.com'
+      );
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+        'sessionId',
+        'authorId',
+        'authorName',
+        'visibility',
+        'category',
+        'rating',
+        'queryContext',
+        'comment',
+        'expectedCorrection',
+        'status',
+        'verifiedCount',
+        'aiRectificationRule',
+        'aiRectifiedAdql',
+        'aiSummary',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'sessionId',
+        'authorId',
+        'authorName',
+        'visibility',
+        'category',
+        'rating',
+        'queryContext',
+        'comment',
+        'expectedCorrection',
+        'status',
+        'verifiedCount',
+        'aiRectificationRule',
+        'aiRectifiedAdql',
+        'aiSummary',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.sessionId) &&
+      isValidId(data.authorId) &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+      data.visibility is string && data.visibility in ['public', 'private'] &&
+      data.category is string && data.category in ['error_report', 'accuracy_correction', 'feature_feedback', 'general'] &&
+      data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+      data.queryContext is string && data.queryContext.size() <= 400 &&
+      data.comment is string && data.comment.size() >= 4 && data.comment.size() <= 800 &&
+      data.expectedCorrection is string && data.expectedCorrection.size() <= 500 &&
+      data.status is string && data.status in ['open', 'verified', 'rectified', 'archived'] &&
+      data.verifiedCount is int && data.verifiedCount >= 0 && data.verifiedCount <= 100000 &&
+      data.aiRectificationRule is string && data.aiRectificationRule.size() <= 600 &&
+      data.aiRectifiedAdql is string && data.aiRectifiedAdql.size() <= 1000 &&
+      data.aiSummary is string && data.aiSummary.size() <= 500 &&
+      data.isPublic is bool &&
+      ((data.visibility == 'public' && data.isPublic == true) ||
+       (data.visibility == 'private' && data.isPublic == false)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationStatic(data, feedbackId, verifierId) {
+      return data.keys().hasAll([
+        'feedbackId',
+        'verifierId',
+        'verifierName',
+        'isPublic',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'feedbackId',
+        'verifierId',
+        'verifierName',
+        'isPublic',
+        'createdAt'
+      ]) &&
+      isValidId(data.feedbackId) && data.feedbackId == feedbackId &&
+      isValidId(data.verifierId) && data.verifierId == verifierId &&
+      data.verifierId == request.auth.uid &&
+      data.verifierName is string && data.verifierName.size() >= 1 && data.verifierName.size() <= 80 &&
+      data.isPublic is bool &&
+      data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isImmutableFeedbackMetaPreserved() {
+      return incoming().sessionId == existing().sessionId &&
+        incoming().authorId == existing().authorId &&
+        incoming().authorName == existing().authorName &&
+        incoming().visibility == existing().visibility &&
+        incoming().isPublic == existing().isPublic &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    function isVerifyAction(feedbackId) {
+      return existing().status != 'archived' &&
+        (existing().visibility == 'public' || existing().authorId == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['verifiedCount', 'status', 'updatedAt']) &&
+        incoming().verifiedCount == existing().verifiedCount + 1 &&
+        (
+          (existing().status == 'open' && incoming().status == 'verified') ||
+          (existing().status == 'verified' && incoming().status == 'verified') ||
+          (existing().status == 'rectified' && incoming().status == 'rectified')
+        ) &&
+        !exists(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)/verifications/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)/verifications/$(request.auth.uid));
+    }
+
+    function isAiRectifyAction() {
+      return existing().status != 'archived' &&
+        existing().authorId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'aiRectificationRule',
+          'aiRectifiedAdql',
+          'aiSummary',
+          'updatedAt'
+        ]) &&
+        incoming().status == 'rectified' &&
+        incoming().aiRectificationRule.size() >= 8 &&
+        incoming().aiSummary.size() >= 8;
+    }
+
+    function isAuthorEditAction() {
+      return existing().status == 'open' &&
+        existing().authorId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'comment',
+          'expectedCorrection',
+          'rating',
+          'updatedAt'
+        ]);
+    }
+
+    match /gaiaquery_feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (
+        existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().authorId == request.auth.uid)
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().authorId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(feedbackId) &&
+        isValidFeedback(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().verifiedCount == 0 &&
+        incoming().aiRectificationRule == '' &&
+        incoming().aiRectifiedAdql == '' &&
+        incoming().aiSummary == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(feedbackId) &&
+        isValidFeedback(incoming()) &&
+        isImmutableFeedbackMetaPreserved() && (
+          (existing().visibility == 'public' && isAdmin()) ||
+          isVerifyAction(feedbackId) ||
+          isAiRectifyAction() ||
+          isAuthorEditAction()
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(feedbackId) && (
+          (existing().visibility == 'public' && isAdmin()) ||
+          (existing().authorId == request.auth.uid && existing().status == 'open')
+        );
+
+      match /verifications/{verifierId} {
+        allow get: if isValidId(feedbackId) && isValidId(verifierId) &&
+          exists(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)) && (
+            (existing().isPublic == true &&
+              get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.visibility == 'public') ||
+            (isVerifiedUser() &&
+              existing().verifierId == request.auth.uid &&
+              get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.authorId == request.auth.uid)
+          );
+        allow list: if isValidId(feedbackId) &&
+          exists(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)) && (
+            (existing().isPublic == true &&
+              get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.visibility == 'public') ||
+            (isVerifiedUser() &&
+              existing().verifierId == request.auth.uid &&
+              get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.authorId == request.auth.uid)
+          );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(feedbackId) &&
+          isValidId(verifierId) &&
+          verifierId == request.auth.uid &&
+          isValidVerificationStatic(incoming(), feedbackId, verifierId) &&
+          exists(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)) &&
+          (
+            (get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.visibility == 'public' &&
+              incoming().isPublic == true) ||
+            (get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.visibility == 'private' &&
+              incoming().isPublic == false &&
+              get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.authorId == request.auth.uid)
+          ) &&
+          getAfter(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.verifiedCount ==
+            get(/databases/$(database)/documents/gaiaquery_feedback/$(feedbackId)).data.verifiedCount + 1;
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(feedbackId) && isValidId(verifierId);
+      }
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+  }
+}

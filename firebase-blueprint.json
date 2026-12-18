@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "GaiaQueryFeedback": {
+      "title": "GaiaQueryFeedback",
+      "description": "User feedback and supervised-learning error rectification record supporting both shared public comments and author-only private notes.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Session identifier binding feedback creation and local supervised rules to the originating session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user submitting the feedback.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the contributor (non-PII).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "description": "Controls whether feedback is visible to all users (public) or strictly to the author (private).",
+          "enum": ["public", "private"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Type of feedback submitted.",
+          "enum": ["error_report", "accuracy_correction", "feature_feedback", "general"]
+        },
+        "rating": {
+          "type": "integer",
+          "description": "User rating from 1 to 5."
+        },
+        "queryContext": {
+          "type": "string",
+          "description": "The astronomy question or ADQL context associated with the feedback.",
+          "maxLength": 400
+        },
+        "comment": {
+          "type": "string",
+          "description": "Main feedback message or error description.",
+          "minLength": 4,
+          "maxLength": 800
+        },
+        "expectedCorrection": {
+          "type": "string",
+          "description": "Optional expected astronomical behavior or ADQL correction provided by the user.",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "description": "Verification and supervised-learning lifecycle state.",
+          "enum": ["open", "verified", "rectified", "archived"]
+        },
+        "verifiedCount": {
+          "type": "integer",
+          "description": "Count of distinct verified confirmations recorded on this feedback."
+        },
+        "aiRectificationRule": {
+          "type": "string",
+          "description": "Supervised-learning rule synthesized by Gemini for the author's local session.",
+          "maxLength": 600
+        },
+        "aiRectifiedAdql": {
+          "type": "string",
+          "description": "Optional corrected read-only ADQL query produced by the AI rectification pass.",
+          "maxLength": 1000
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "Concise explanation of how the model rectified the reported issue.",
+          "maxLength": 500
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Boolean mirror of visibility (true when visibility == 'public', false when visibility == 'private')."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the feedback was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "sessionId",
+        "authorId",
+        "authorName",
+        "visibility",
+        "category",
+        "rating",
+        "queryContext",
+        "comment",
+        "expectedCorrection",
+        "status",
+        "verifiedCount",
+        "aiRectificationRule",
+        "aiRectifiedAdql",
+        "aiSummary",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackVerification": {
+      "title": "FeedbackVerification",
+      "description": "Per-user verification receipt under a GaiaQuery feedback entry.",
+      "type": "object",
+      "properties": {
+        "feedbackId": {
+          "type": "string",
+          "description": "Parent feedback document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifierId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verifying user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifierName": {
+          "type": "string",
+          "description": "Display name of the verifier.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "True when confirming a public feedback record; false when confirming an author-private record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of verification."
+        }
+      },
+      "required": [
+        "feedbackId",
+        "verifierId",
+        "verifierName",
+        "isPublic",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/gaiaquery_feedback/{feedbackId}": {
+      "schema": {
+        "$ref": "#/entities/GaiaQueryFeedback"
+      },
+      "description": "Publicly readable feedback entries (visibility == 'public') and strictly author-private feedback entries (visibility == 'private') for GaiaQuery AI."
+    },
+    "/gaiaquery_feedback/{feedbackId}/verifications/{verifierId}": {
+      "schema": {
+        "$ref": "#/entities/FeedbackVerification"
+      },
+      "description": "Per-user verification receipts ensuring each verified user can confirm a feedback entry once atomically."
+    }
+  }
+}
